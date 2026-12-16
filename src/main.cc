@@ -15,6 +15,8 @@
 #include "xkit/application.h"
 #include "xkit/widget.h"
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -56,6 +58,24 @@ std::string findEngine() {
     return {};
 }
 
+// The desktop draws a window's title bar and its buttons. Chromium draws its own close
+// button too unless its "Use system title bar and borders" is on: it is in a profile made
+// here. One that's there already is the user's, and stays as it is.
+void prepareProfile() {
+    namespace fs = std::filesystem;
+    const char* config = std::getenv("XDG_CONFIG_HOME");
+    const char* home = std::getenv("HOME");
+    if (!(config && *config) && !(home && *home)) return;
+    const fs::path profile = (config && *config ? fs::path(config) : fs::path(home) / ".config") / "chromium";
+    std::error_code ec;
+    if (fs::symlink_status(profile, ec).type() != fs::file_type::not_found) return;
+    ec.clear();
+    if (!fs::create_directories(profile / "Default", ec) || ec) return;
+    fs::permissions(profile, fs::perms::owner_all, ec);
+    fs::permissions(profile / "Default", fs::perms::owner_all, ec);
+    std::ofstream(profile / "Default" / "Preferences") << R"({"browser":{"custom_chrome_frame":false}})";
+}
+
 void runEngine(const std::string& engine, const std::string& target) {
     std::vector<std::string> args{
         engine,
@@ -75,6 +95,7 @@ void runEngine(const std::string& engine, const std::string& target) {
 
     ::setenv("WAYLAND_DISPLAY", "wayland-0", 0);
     ::unsetenv("DISPLAY");
+    prepareProfile();
     ::execv(engine.c_str(), argv.data());
 }
 
