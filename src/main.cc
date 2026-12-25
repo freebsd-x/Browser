@@ -114,16 +114,16 @@ int main(int argc, char** argv) {
 
     // Still here: no engine, or it couldn't start.
     auto message = std::make_shared<TextWidget>(
-        engine.empty() ? "The web browser isn't installed." : "The web browser couldn't start.", 16.0f);
+        engine.empty() ? "The web browser isn't installed." : "The web browser couldn't start.", textSize(TextRole::Subtitle));
     auto hint = std::make_shared<TextWidget>(
-        engine.empty() ? "Install the chromium package to browse the web." : engine, 13.0f);
-    hint->setColor(Color{0.65f, 0.65f, 0.70f, 1.0f});
+        engine.empty() ? "Install the chromium package to browse the web." : engine, textSize(TextRole::Body));
+    hint->setColor(ThemeRole::TextSecondary);
     auto root = std::make_shared<FlexColumn>(std::vector<std::shared_ptr<Widget>>{
         message,
         std::make_shared<Spacer>(1, 8),
         hint,
     });
-    root->setBackgroundColor(Color{0.09f, 0.09f, 0.11f, 1.0f});
+    root->setBackgroundColor(ThemeRole::Background);
     root->setPadding(24);
     return XApplication::Run(root, "/tmp/freebsdx.sock", false, false, [](XBusClient&) {
         XApplication::setTitle("Web Browser");
