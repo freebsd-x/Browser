@@ -14,10 +14,15 @@
 
 #include "xkit/application.h"
 #include "xkit/widget.h"
+#include <climits>
+#include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/sysctl.h>
 #include <unistd.h>
 #include <vector>
 
@@ -56,6 +61,32 @@ std::string findEngine() {
     return {};
 }
 
+// Chromium opens a download, its folder and a mailto: link with "xdg-open" and "xdg-email",
+// which look for another desktop's programs: they're xopen here, found first.
+void useXopen() {
+    const int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};
+    char own[PATH_MAX];
+    size_t size = sizeof own;
+    std::string open = "/usr/local/bin/xopen";
+    if (::sysctl(mib, 4, own, &size, nullptr, 0) == 0) {
+        const std::string beside = std::string(own).substr(0, std::string(own).rfind('/') + 1) + "xopen";
+        if (::access(beside.c_str(), X_OK) == 0) open = beside;
+    }
+    const char* run = std::getenv("XDG_RUNTIME_DIR");      // (the user's alone)
+    if (!run || run[0] != '/' || ::access(open.c_str(), X_OK) != 0) return;
+    const std::string dir = std::string(run) + "/fbx-open";
+    struct stat st{};
+    (void)::mkdir(dir.c_str(), 0700);
+    if (::lstat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != ::getuid() || (st.st_mode & 022)) return;
+    for (const char* name : {"/xdg-open", "/xdg-email"}) {
+        const std::string link = dir + name, fresh = link + "." + std::to_string(::getpid());
+        if (::symlink(open.c_str(), fresh.c_str()) != 0 || ::rename(fresh.c_str(), link.c_str()) != 0) return;
+    }
+    const char* path = std::getenv("PATH");
+    ::setenv("PATH", (dir + ":" + (path && *path ? path : "/usr/bin:/bin:/usr/local/bin")).c_str(), 1);
+    ::setenv("BROWSER", open.c_str(), 0);
+}
+
 void runEngine(const std::string& engine, const std::string& target) {
     std::vector<std::string> args{
         engine,
@@ -77,6 +108,7 @@ void runEngine(const std::string& engine, const std::string& target) {
 
     ::setenv("WAYLAND_DISPLAY", "wayland-0", 0);
     ::unsetenv("DISPLAY");
+    useXopen();
     ::execv(engine.c_str(), argv.data());
 }
 
