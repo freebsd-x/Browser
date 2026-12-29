@@ -61,6 +61,8 @@ void runEngine(const std::string& engine, const std::string& target) {
         engine,
         "--ozone-platform=wayland",
         "--disable-gpu",            // frames go through shared memory: the bridge's tested path
+        "--enable-wayland-ime",     // Hangul, kana: from the desktop's input method, by the bridge
+        "--wayland-text-input-version=3",
         "--no-first-run",
         "--no-default-browser-check",
     };
